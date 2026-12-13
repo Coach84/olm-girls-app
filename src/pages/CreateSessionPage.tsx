@@ -31,12 +31,18 @@ import {
 } from 'lucide-react';
 import { PitchView } from '../components/pitch/PitchView';
 
+type SplitMode = 'all' | 'random' | 'by-position' | 'custom';
+
 interface SessionDrillEntry {
   id: string;
   drill: Drill;
   duration_override?: number;
   coach_lead_name: string;
   notes: string;
+  // Parallel group: drills with same group_id run at the same time
+  group_id: string;
+  // How to split girls between parallel drills
+  split_mode?: SplitMode;
 }
 
 export function CreateSessionPage() {
@@ -134,6 +140,7 @@ export function CreateSessionPage() {
         },
         coach_lead_name: '',
         notes: '',
+        group_id: crypto.randomUUID(),
       }));
 
       setSessionDrills(entries);
@@ -155,6 +162,7 @@ export function CreateSessionPage() {
         drill,
         coach_lead_name: '',
         notes: '',
+        group_id: crypto.randomUUID(),
       },
     ]);
     setShowDrillPicker(false);
@@ -462,6 +470,44 @@ ${lines.join('\n')}
                           placeholder="e.g., Mark, Gerry"
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                         />
+                      </div>
+                    </div>
+
+                    {/* Parallel & Split controls */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-500 mb-1">
+                          Run With (Parallel Group)
+                        </label>
+                        <select
+                          value={entry.group_id}
+                          onChange={(e) => updateDrillEntry(index, { group_id: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                        >
+                          <option value={entry.group_id}>Solo (sequential)</option>
+                          {sessionDrills
+                            .filter((d, i2) => i2 !== index && d.group_id !== entry.group_id)
+                            .map((d) => (
+                              <option key={d.id} value={d.group_id}>
+                                Parallel with: {d.drill.title.substring(0, 25)}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-500 mb-1">
+                          Girl Split
+                        </label>
+                        <select
+                          value={entry.split_mode || 'all'}
+                          onChange={(e) => updateDrillEntry(index, { split_mode: e.target.value as SplitMode })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                        >
+                          <option value="all">All girls together</option>
+                          <option value="random">Random split</option>
+                          <option value="by-position">By position group</option>
+                          <option value="custom">Custom groups</option>
+                        </select>
                       </div>
                     </div>
 
