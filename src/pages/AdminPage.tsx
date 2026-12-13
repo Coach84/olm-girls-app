@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useFeedbackStore } from '../stores/feedbackStore';
-import { Shield, Users, MessageSquare, Bug, Download, Trash2, Check, X } from 'lucide-react';
-
-// In demo mode, we simulate user management with local state
-interface SimUser { id: string; name: string; email: string; role: string; approved: boolean; created_at: string; }
+import { supabase, isDemoMode } from '../lib/supabase';
+import type { Profile } from '../types';
+import { Shield, Users, MessageSquare, Bug, Download, Trash2, Check, X, UserCheck, UserX } from 'lucide-react';
 
 export function AdminPage() {
   const { user } = useAuthStore();
@@ -12,11 +11,8 @@ export function AdminPage() {
   const isCoach = user?.role === 'coach';
 
   const [tab, setTab] = useState<'users' | 'moderation' | 'data' | 'bugs'>('users');
-
-  // Demo users
-  const [demoUsers] = useState<SimUser[]>([
-    { id: '1', name: 'Mark (Demo Coach)', email: 'demo@olm.com', role: 'coach', approved: true, created_at: new Date().toISOString() },
-  ]);
+  const [users, setUsers] = useState<Profile[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
 
   // Bug/feature reports
   const [reports, setReports] = useState<{ id: string; type: 'bug' | 'feature'; title: string; description: string; reporter: string; created_at: string; status: string }[]>([]);
@@ -27,6 +23,50 @@ export function AdminPage() {
 
   if (!isCoach) return <div className="text-center py-12"><p className="text-gray-500">Coach access only</p></div>;
 
+  const fetchUsers = async () => {
+    setLoadingUsers(true);
+    if (isDemoMode) {
+      setUsers([{ id: 'demo', user_id: 'demo', name: 'Mark (Demo)', role: 'coach', approved: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }]);
+      setLoadingUsers(false);
+      return;
+    }
+    const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+    if (!error && data) setUsers(data);
+    setLoadingUsers(false);
+  };
+
+  useEffect(() => { fetchUsers(); }, []);
+
+  const handleApproveUser = async (profileId: string) => {
+    const { error } = await supabase.from('profiles').update({ approved: true }).eq('id', profileId);
+    if (!error) {
+      setUsers((prev) => prev.map((u) => u.id === profileId ? { ...u, approved: true } : u));
+    }
+  };
+
+  const handleRejectUser = async (profileId: string) => {
+    if (!confirm('Remove this user? They will need to register again.')) return;
+    await supabase.from('profiles').delete().eq('id', profileId);
+    setUsers((prev) => prev.filter((u) => u.id !== profileId));
+  };
+
+  const handleChangeRole = async (profileId: string, newRole: string) => {
+    const { error } = await supabase.from('profiles').update({ role: newRole }).eq('id', profileId);
+    if (!error) {
+      setUsers((prev) => prev.map((u) => u.id === profileId ? { ...u, role: newRole as Profile['role'] } : u));
+    }
+  };
+
+  const handleRevokeAccess = async (profileId: string) => {
+    if (!confirm('Revoke access? User will not be able to log in.')) return;
+    const { error } = await supabase.from('profiles').update({ approved: false }).eq('id', profileId);
+    if (!error) {
+      setUsers((prev) => prev.map((u) => u.id === profileId ? { ...u, approved: false } : u));
+    }
+  };
+
+  const pendingUsers = users.filter((u) => !u.approved);
+  const approvedUsers = users.filter((u) => u.approved);
   const pendingFeedback = feedback.filter((f) => f.moderation_status === 'pending');
 
   const handleSubmitReport = () => {
@@ -39,25 +79,16 @@ export function AdminPage() {
     const data = {
       exported_at: new Date().toISOString(),
       exported_by: user?.name,
-      localStorage_keys: Object.keys(localStorage).filter((k) => k.startsWith('olm-')),
-      data: Object.keys(localStorage).filter((k) => k.startsWith('olm-')).reduce((acc, key) => {
-        try { acc[key] = JSON.parse(localStorage.getItem(key) || '{}'); } catch { acc[key] = localStorage.getItem(key); }
-        return acc;
-      }, {} as Record<string, unknown>),
+      note: 'To export full database, use Supabase dashboard > Database > Backups',
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `olm-girls-data-export-${new Date().toISOString().split('T')[0]}.json`; a.click();
+    a.href = url; a.download = `olm-girls-export-${new Date().toISOString().split('T')[0]}.json`; a.click();
     URL.revokeObjectURL(url);
   };
 
-  const handleDeleteAllData = () => {
-    if (!confirm('⚠️ This will delete ALL app data. Are you sure?')) return;
-    if (!confirm('This cannot be undone. Type YES to confirm.')) return;
-    Object.keys(localStorage).filter((k) => k.startsWith('olm-')).forEach((k) => localStorage.removeItem(k));
-    window.location.reload();
-  };
+  const roleEmoji: Record<string, string> = { coach: '🏋️', player: '⚽', parent: '👨‍👩‍👧' };
 
   return (
     <div>
@@ -66,10 +97,17 @@ export function AdminPage() {
         <h2 className="text-2xl font-bold text-gray-900">Admin Panel</h2>
       </div>
 
+      {/* Pending users alert */}
+      {pendingUsers.length > 0 && tab !== 'users' && (
+        <button onClick={() => setTab('users')} className="w-full bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-left">
+          <span className="text-sm font-semibold text-amber-800">⚠️ {pendingUsers.length} user{pendingUsers.length > 1 ? 's' : ''} waiting for approval</span>
+        </button>
+      )}
+
       <div className="flex gap-1 mb-4 bg-gray-100 rounded-lg p-1">
         {([
-          { key: 'users' as const, label: 'Users', icon: <Users size={13} /> },
-          { key: 'moderation' as const, label: `Moderation ${pendingFeedback.length > 0 ? `(${pendingFeedback.length})` : ''}`, icon: <MessageSquare size={13} /> },
+          { key: 'users' as const, label: `Users${pendingUsers.length > 0 ? ` (${pendingUsers.length})` : ''}`, icon: <Users size={13} /> },
+          { key: 'moderation' as const, label: `Moderation${pendingFeedback.length > 0 ? ` (${pendingFeedback.length})` : ''}`, icon: <MessageSquare size={13} /> },
           { key: 'bugs' as const, label: 'Bugs/Ideas', icon: <Bug size={13} /> },
           { key: 'data' as const, label: 'Data', icon: <Download size={13} /> },
         ]).map(({ key, label, icon }) => (
@@ -82,19 +120,75 @@ export function AdminPage() {
 
       {/* Users */}
       {tab === 'users' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <p className="text-sm text-gray-500 mb-3">User management will be available once Supabase is connected. In demo mode, this shows simulated users.</p>
-          <div className="space-y-2">
-            {demoUsers.map((u) => (
-              <div key={u.id} className="flex items-center justify-between bg-gray-50 rounded-lg p-3">
-                <div>
-                  <span className="font-medium text-sm">{u.name}</span>
-                  <span className="text-xs text-gray-500 ml-2">{u.email}</span>
-                  <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${u.approved ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{u.approved ? 'Approved' : 'Pending'}</span>
-                </div>
-                <span className="text-xs text-gray-400 capitalize">{u.role}</span>
+        <div className="space-y-4">
+          {loadingUsers && <div className="text-center py-4"><div className="w-6 h-6 border-3 border-olm-blue border-t-transparent rounded-full spinner mx-auto" /></div>}
+
+          {/* Pending approval */}
+          {pendingUsers.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-amber-700 mb-2">⏳ Pending Approval ({pendingUsers.length})</h3>
+              <div className="space-y-2">
+                {pendingUsers.map((u) => (
+                  <div key={u.id} className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg">{roleEmoji[u.role] || '👤'}</span>
+                          <span className="font-semibold text-sm">{u.name}</span>
+                          <span className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full capitalize">{u.role}</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Registered {new Date(u.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => handleApproveUser(u.id)} className="flex items-center gap-1 bg-green-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
+                          <UserCheck size={14} /> Approve
+                        </button>
+                        <button onClick={() => handleRejectUser(u.id)} className="flex items-center gap-1 bg-red-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
+                          <UserX size={14} /> Reject
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
+          )}
+
+          {/* Approved users */}
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 mb-2">✅ Active Users ({approvedUsers.length})</h3>
+            <div className="space-y-2">
+              {approvedUsers.map((u) => (
+                <div key={u.id} className="bg-white border border-gray-200 rounded-xl p-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span>{roleEmoji[u.role] || '👤'}</span>
+                      <span className="font-medium text-sm">{u.name}</span>
+                      <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full capitalize">{u.role}</span>
+                      {u.id === user?.id && <span className="text-xs text-olm-blue">(you)</span>}
+                    </div>
+                    {u.id !== user?.id && (
+                      <div className="flex gap-1">
+                        <select
+                          value={u.role}
+                          onChange={(e) => handleChangeRole(u.id, e.target.value)}
+                          className="text-xs border border-gray-200 rounded px-2 py-1"
+                        >
+                          <option value="coach">Coach</option>
+                          <option value="player">Player</option>
+                          <option value="parent">Parent</option>
+                        </select>
+                        <button onClick={() => handleRevokeAccess(u.id)} className="text-xs text-red-500 hover:underline px-2">
+                          Revoke
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -102,10 +196,10 @@ export function AdminPage() {
       {/* Moderation */}
       {tab === 'moderation' && (
         <div>
-          {pendingFeedback.length === 0 && (
+          {pendingFeedback.length === 0 && feedback.length === 0 && (
             <div className="text-center py-8 bg-white rounded-xl border border-gray-200">
               <Check size={40} className="text-green-400 mx-auto" />
-              <p className="mt-2 text-gray-500 text-sm">All feedback has been moderated</p>
+              <p className="mt-2 text-gray-500 text-sm">No feedback to moderate</p>
             </div>
           )}
           <div className="space-y-2">
@@ -128,7 +222,6 @@ export function AdminPage() {
                   </div>
                 </div>
                 <p className="text-sm text-gray-600">{f.content}</p>
-                {f.moderation_reason && <p className="text-xs text-red-500 mt-1">Reason: {f.moderation_reason}</p>}
               </div>
             ))}
           </div>
@@ -174,17 +267,10 @@ export function AdminPage() {
       {tab === 'data' && (
         <div className="space-y-4">
           <div className="bg-white rounded-xl border border-gray-200 p-4">
-            <h3 className="font-semibold text-sm mb-2">📥 Export Data</h3>
-            <p className="text-xs text-gray-500 mb-3">Download all app data as JSON. Use this for GDPR data subject requests or backups.</p>
+            <h3 className="font-semibold text-sm mb-2">📥 Export Data (GDPR)</h3>
+            <p className="text-xs text-gray-500 mb-3">For full database export, use the Supabase dashboard. This exports local app data.</p>
             <button onClick={handleExportData} className="w-full bg-olm-blue text-white py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
-              <Download size={16} /> Export All Data
-            </button>
-          </div>
-          <div className="bg-white rounded-xl border border-red-200 p-4">
-            <h3 className="font-semibold text-sm text-red-700 mb-2">🗑️ Delete All Data</h3>
-            <p className="text-xs text-gray-500 mb-3">Permanently delete all app data. This cannot be undone. Use for GDPR right to erasure requests.</p>
-            <button onClick={handleDeleteAllData} className="w-full bg-red-500 text-white py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
-              <Trash2 size={16} /> Delete All Data
+              <Download size={16} /> Export Data
             </button>
           </div>
         </div>
