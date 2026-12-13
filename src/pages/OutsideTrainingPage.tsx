@@ -55,9 +55,20 @@ export function OutsideTrainingPage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Outside Training</h2>
+          <h2 className="text-2xl font-bold text-gray-900">Training Challenges</h2>
           <p className="text-gray-500 text-sm">Practice at home, compete with teammates</p>
         </div>
+      </div>
+
+      {/* Why it matters */}
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4">
+        <h3 className="font-semibold text-blue-800 text-sm mb-1">⚽ Why train beyond sessions?</h3>
+        <p className="text-xs text-blue-700 leading-relaxed">
+          In a typical week you get around 2 hours with the ball at training and games. The girls who improve fastest are the ones who get extra touches outside of that. 
+          Even 15 minutes a day of ball mastery, passing against a wall, or practising skills in the garden adds up to <strong>hours more time with the ball every month</strong>. 
+          That extra time is where real confidence and ability comes from — it's the difference between being comfortable on the ball and being brilliant on it. 
+          Log what you do, challenge your teammates, and watch how quickly you improve! 🏴󠁧󠁢󠁳󠁣󠁴󠁿
+        </p>
       </div>
 
       {/* Active challenge banner */}

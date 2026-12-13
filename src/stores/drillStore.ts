@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { supabase } from '../lib/supabase';
+import { supabase, isDemoMode } from '../lib/supabase';
 import type { Drill, DrillCategory } from '../types';
 
 interface DrillState {
@@ -41,6 +41,17 @@ export const useDrillStore = create<DrillState>()((set, get) => ({
   },
 
   createDrill: async (drill) => {
+    if (isDemoMode) {
+      const localDrill = {
+        ...drill,
+        id: crypto.randomUUID(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      } as Drill;
+      set((state) => ({ drills: [localDrill, ...state.drills] }));
+      return localDrill;
+    }
+
     try {
       const { data, error } = await supabase
         .from('drills')
@@ -52,7 +63,6 @@ export const useDrillStore = create<DrillState>()((set, get) => ({
       set((state) => ({ drills: [data, ...state.drills] }));
       return data;
     } catch {
-      // Demo mode: create locally
       const localDrill = {
         ...drill,
         id: crypto.randomUUID(),
@@ -65,23 +75,23 @@ export const useDrillStore = create<DrillState>()((set, get) => ({
   },
 
   updateDrill: async (id, updates) => {
-    const { error } = await supabase
-      .from('drills')
-      .update({ ...updates, updated_at: new Date().toISOString() })
-      .eq('id', id);
-
-    if (error) throw error;
-
+    if (!isDemoMode) {
+      const { error } = await supabase
+        .from('drills')
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq('id', id);
+      if (error) console.warn('Supabase update failed:', error);
+    }
     set((state) => ({
-      drills: state.drills.map((d) => (d.id === id ? { ...d, ...updates } : d)),
+      drills: state.drills.map((d) => (d.id === id ? { ...d, ...updates, updated_at: new Date().toISOString() } : d)),
     }));
   },
 
   deleteDrill: async (id) => {
-    const { error } = await supabase.from('drills').delete().eq('id', id);
-
-    if (error) throw error;
-
+    if (!isDemoMode) {
+      const { error } = await supabase.from('drills').delete().eq('id', id);
+      if (error) console.warn('Supabase delete failed:', error);
+    }
     set((state) => ({ drills: state.drills.filter((d) => d.id !== id) }));
   },
 

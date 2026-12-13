@@ -30,8 +30,8 @@ export function AppLayout({ children }: AppLayoutProps) {
   // 6 main tabs shown in bottom bar
   const mainNav = [
     { to: '/', icon: Home, label: 'Home' },
-    { to: '/drills', icon: Dumbbell, label: 'Drills' },
     { to: '/sessions', icon: ClipboardList, label: 'Sessions' },
+    { to: '/drills', icon: Dumbbell, label: 'Drills' },
     { to: '/patterns', icon: Target, label: 'Tactics' },
     { to: '/team', icon: Users, label: 'Team' },
     { to: '#menu', icon: Menu, label: 'More', isMenu: true },
@@ -40,7 +40,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const menuItems = [
     { to: '/drills/generate', icon: Sparkles, label: 'AI Generate' },
     { to: '/games', icon: Trophy, label: 'Game Day' },
-    { to: '/training', icon: TrendingUp, label: 'Outside Training' },
+    { to: '/training', icon: TrendingUp, label: 'Training Challenges' },
     ...(isCoach ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : []),
     { to: '/settings', icon: Settings, label: 'Settings' },
   ];
