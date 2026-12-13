@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --color-olm-navy: #1e3a5f;
+  --color-olm-blue: #3b82f6;
+  --color-olm-green: #10b981;
+  --color-olm-gold: #f59e0b;
+  --color-olm-light: #f0f9ff;
+  --color-pitch-green: #2d8a4e;
+  --color-pitch-line: #ffffff;
+}
+
+/* Base styles */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Pitch visualization */
+.pitch-bg {
+  background: var(--color-pitch-green);
+  border: 2px solid var(--color-pitch-line);
+  border-radius: 4px;
+}
+
+/* Mobile-first responsive utilities */
+@media (max-width: 640px) {
+  .mobile-full {
+    width: 100%;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+}
+
+/* Loading spinner */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+/* Toast animation */
+@keyframes slide-in {
+  from { transform: translateY(-100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.toast-enter {
+  animation: slide-in 0.3s ease-out;
+}
