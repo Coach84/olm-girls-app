@@ -203,6 +203,16 @@ export function CreateSessionPage() {
   const handleSave = async (status: 'draft' | 'published') => {
     if (!user || blocks.length === 0) return;
     setSaving(true);
+    // Auto-generate TLDR if empty
+    let finalTldr = tldr;
+    if (!finalTldr) {
+      const plan: SessionPlan = {
+        id: '', title: title || theme, theme, date, day_type: dayType, blocks,
+        created_by: user.id, created_by_name: user.name, status, created_at: '', updated_at: '',
+      };
+      finalTldr = generateSessionTLDR(plan);
+      setTldr(finalTldr);
+    }
     try {
       const totalMin = blocks.reduce((s, b) => s + b.duration_minutes, 0);
       // Save any AI drills to library first
@@ -220,7 +230,7 @@ export function CreateSessionPage() {
         }
       }
       await createSession(
-        { title: title || `${theme} — ${date}`, theme, date, day_type: dayType, total_duration_minutes: totalMin, tldr, notes: JSON.stringify(blocks), created_by: user.id, created_by_name: user.name, status },
+        { title: title || `${theme} — ${date}`, theme, date, day_type: dayType, total_duration_minutes: totalMin, tldr: finalTldr, notes: JSON.stringify(blocks), created_by: user.id, created_by_name: user.name, status },
         sessionDrills,
       );
       navigate('/sessions');
