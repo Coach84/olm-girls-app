@@ -277,12 +277,13 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
       )}
 
       {/* Konva canvas */}
-      <div className="border border-gray-300 rounded-lg overflow-hidden" style={{ width, height }}>
+      <div className="border border-gray-300 rounded-lg overflow-hidden" style={{ width, height, touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
         <Stage
           ref={stageRef}
           width={width}
           height={height}
           onClick={handleStageClick}
+          onTap={handleStageClick as any}
         >
           <Layer>
             {/* Pitch background */}
@@ -328,6 +329,7 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
                       draggable={selectedTool === 'select'}
                       onDragEnd={(e) => handleDragEnd(el.id, e)}
                       onClick={(e) => { e.cancelBubble = true; setSelectedElement(el.id); }}
+                      onTap={() => { setSelectedElement(el.id); }}
                     >
                       {isSelected && (
                         <Circle radius={16} stroke="#fff" strokeWidth={2} dash={[3, 3]} />
@@ -367,6 +369,7 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
                       draggable={selectedTool === 'select'}
                       onDragEnd={(e) => handleDragEnd(el.id, e)}
                       onClick={(e) => { e.cancelBubble = true; setSelectedElement(el.id); }}
+                      onTap={() => { setSelectedElement(el.id); }}
                     />
                   );
 
@@ -383,6 +386,7 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
                       draggable={selectedTool === 'select'}
                       onDragEnd={(e) => handleDragEnd(el.id, e)}
                       onClick={(e) => { e.cancelBubble = true; setSelectedElement(el.id); }}
+                      onTap={() => { setSelectedElement(el.id); }}
                     />
                   );
 
@@ -402,6 +406,7 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
                         dash={el.dashed ? [6, 4] : undefined}
                         opacity={0.8}
                         onClick={(e) => { e.cancelBubble = true; setSelectedElement(el.id); }}
+                      onTap={() => { setSelectedElement(el.id); }}
                       />
                     );
                   }
@@ -423,6 +428,7 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
                       draggable={selectedTool === 'select'}
                       onDragEnd={(e) => handleDragEnd(el.id, e)}
                       onClick={(e) => { e.cancelBubble = true; setSelectedElement(el.id); }}
+                      onTap={() => { setSelectedElement(el.id); }}
                     />
                   );
 
@@ -442,6 +448,7 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
                       draggable={selectedTool === 'select'}
                       onDragEnd={(e) => handleDragEnd(el.id, e)}
                       onClick={(e) => { e.cancelBubble = true; setSelectedElement(el.id); }}
+                      onTap={() => { setSelectedElement(el.id); }}
                     />
                   );
 

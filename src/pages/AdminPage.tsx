@@ -14,8 +14,8 @@ export function AdminPage() {
   const [users, setUsers] = useState<Profile[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
 
-  // Bug/feature reports
-  const [reports, setReports] = useState<{ id: string; type: 'bug' | 'feature'; title: string; description: string; reporter: string; created_at: string; status: string }[]>([]);
+  // Bug/feature reports from Supabase
+  const [reports, setReports] = useState<{ id: string; type: string; title: string; description: string; reporter_name: string; created_at: string; status: string }[]>([]);
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportType, setReportType] = useState<'bug' | 'feature'>('bug');
   const [reportTitle, setReportTitle] = useState('');
@@ -35,7 +35,13 @@ export function AdminPage() {
     setLoadingUsers(false);
   };
 
-  useEffect(() => { fetchUsers(); }, []);
+  const fetchReports = async () => {
+    if (isDemoMode) return;
+    const { data } = await supabase.from('bug_reports').select('*').order('created_at', { ascending: false });
+    if (data) setReports(data);
+  };
+
+  useEffect(() => { fetchUsers(); fetchReports(); }, []);
 
   const handleApproveUser = async (profileId: string) => {
     const { error } = await supabase.from('profiles').update({ approved: true }).eq('id', profileId);
@@ -69,9 +75,22 @@ export function AdminPage() {
   const approvedUsers = users.filter((u) => u.approved);
   const pendingFeedback = feedback.filter((f) => f.moderation_status === 'pending');
 
-  const handleSubmitReport = () => {
+  const handleSubmitReport = async () => {
     if (!reportTitle.trim() || !user) return;
-    setReports((prev) => [{ id: crypto.randomUUID(), type: reportType, title: reportTitle.trim(), description: reportDesc.trim(), reporter: user.name, created_at: new Date().toISOString(), status: 'open' }, ...prev]);
+    const report = {
+      type: reportType,
+      title: reportTitle.trim(),
+      description: reportDesc.trim(),
+      reporter_id: user.id,
+      reporter_name: user.name,
+      status: 'open',
+    };
+    if (!isDemoMode) {
+      const { data, error } = await supabase.from('bug_reports').insert(report).select().single();
+      if (!error && data) setReports((prev) => [data, ...prev]);
+    } else {
+      setReports((prev) => [{ ...report, id: crypto.randomUUID(), created_at: new Date().toISOString() }, ...prev]);
+    }
     setReportTitle(''); setReportDesc(''); setShowReportForm(false);
   };
 
@@ -256,7 +275,7 @@ export function AdminPage() {
                   <span className="font-medium text-sm">{r.title}</span>
                 </div>
                 {r.description && <p className="text-xs text-gray-500 mt-1">{r.description}</p>}
-                <p className="text-xs text-gray-400 mt-1">by {r.reporter} • {new Date(r.created_at).toLocaleDateString('en-GB')}</p>
+                <p className="text-xs text-gray-400 mt-1">by {r.reporter_name} • {new Date(r.created_at).toLocaleDateString('en-GB')}</p>
               </div>
             ))}</div>
           )}

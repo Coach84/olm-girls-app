@@ -32,6 +32,11 @@ body {
   }
 }
 
+/* Hide Netlify badge on mobile - blocks bottom nav */
+[data-netlify-badge], .netlify-badge, [href*="netlify.com/powered-by"] {
+  display: none !important;
+}
+
 /* Loading spinner */
 @keyframes spin {
   to { transform: rotate(360deg); }
