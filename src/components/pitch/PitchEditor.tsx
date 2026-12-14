@@ -208,7 +208,7 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
       <div className="flex flex-wrap gap-1 mb-2">
         {tools.map((tool) => (
           <button
-            key={tool.type}
+            type="button" key={tool.type}
             onClick={() => { setSelectedTool(tool.type); setArrowStart(null); }}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               selectedTool === tool.type
@@ -228,14 +228,14 @@ export function PitchEditor({ elements, onChange, width = 380, height = 520 }: P
         <div className="flex-1" />
         {selectedElement && (
           <button
-            onClick={handleDelete}
+            type="button" onClick={handleDelete}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-red-100 text-red-600 hover:bg-red-200"
           >
             <Trash2 size={14} /> Delete
           </button>
         )}
         <button
-          onClick={handleClear}
+          type="button" onClick={handleClear}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-500 hover:bg-gray-200"
         >
           <RotateCcw size={14} /> Clear

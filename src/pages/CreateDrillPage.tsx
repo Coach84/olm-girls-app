@@ -237,7 +237,7 @@ export function CreateDrillPage() {
         </div>
 
         <button
-          type="submit"
+         type="submit"
           disabled={saving || !title.trim()}
           className="w-full bg-olm-blue text-white py-3 px-4 rounded-lg font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
         >
