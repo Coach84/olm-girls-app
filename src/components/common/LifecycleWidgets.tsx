@@ -103,9 +103,9 @@ export function ApprovalPanel({
   let approval = getApproval(contentType, contentId);
 
   // Auto-create approval record if none exists
-  const ensureApproval = () => {
+  const ensureApproval = async () => {
     if (!approval) {
-      approval = createApproval({
+      approval = await createApproval({
         content_type: contentType,
         content_id: contentId,
         content_title: contentTitle,
@@ -118,8 +118,8 @@ export function ApprovalPanel({
     return approval!;
   };
 
-  const handlePropose = () => {
-    const a = ensureApproval();
+  const handlePropose = async () => {
+    const a = await ensureApproval();
     let deadline: string | undefined;
     if ((contentType === 'drill' || contentType === 'session') && sessionDate) {
       const d = new Date(sessionDate);
@@ -144,8 +144,8 @@ export function ApprovalPanel({
     setComment('');
   };
 
-  const handleVote = (vote: 'approve' | 'reject') => {
-    ensureApproval();
+  const handleVote = async (vote: 'approve' | 'reject') => {
+    await ensureApproval();
     addVote(contentType, contentId, user.id, vote, user.name, comment || undefined);
     setComment('');
   };
@@ -155,9 +155,9 @@ export function ApprovalPanel({
     setComment('');
   };
 
-  const handleProposeEdit = () => {
+  const handleProposeEdit = async () => {
     if (!editSummary.trim()) return;
-    ensureApproval();
+    await ensureApproval();
     proposeEdit(contentType, contentId, user.name, editSummary.trim());
     setEditSummary('');
     setShowEditForm(false);

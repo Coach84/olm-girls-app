@@ -1,116 +1,87 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { dbFetchAll, dbInsert, dbUpdate, dbDelete } from '../lib/db';
 import type { PatternOfPlay, PatternVote, PatternFrame } from '../types';
 
 interface PatternState {
   patterns: PatternOfPlay[];
   votes: PatternVote[];
-  createPattern: (pattern: Omit<PatternOfPlay, 'id' | 'created_at' | 'updated_at'>) => PatternOfPlay;
-  updatePattern: (id: string, updates: Partial<PatternOfPlay>) => void;
-  deletePattern: (id: string) => void;
-  updateFrames: (patternId: string, frames: PatternFrame[]) => void;
-  submitForVoting: (id: string, deadlineDays?: number) => void;
-  castVote: (patternId: string, userId: string, vote: PatternVote['vote'], comment?: string) => void;
+  loading: boolean;
+  fetchPatterns: () => Promise<void>;
+  createPattern: (pattern: Omit<PatternOfPlay, 'id' | 'created_at' | 'updated_at'>) => Promise<PatternOfPlay>;
+  updatePattern: (id: string, updates: Partial<PatternOfPlay>) => Promise<void>;
+  deletePattern: (id: string) => Promise<void>;
+  updateFrames: (patternId: string, frames: PatternFrame[]) => Promise<void>;
+  submitForVoting: (id: string, deadlineDays?: number) => Promise<void>;
+  castVote: (patternId: string, userId: string, vote: PatternVote['vote'], comment?: string) => Promise<void>;
   getVotesForPattern: (patternId: string) => PatternVote[];
   getVoteResult: (patternId: string) => { approved: number; rejected: number; total: number; deadline?: string; passed: boolean };
 }
 
-export const usePatternStore = create<PatternState>()(
-  persist(
-    (set, get) => ({
-      patterns: [],
-      votes: [],
+export const usePatternStore = create<PatternState>()((set, get) => ({
+  patterns: [],
+  votes: [],
+  loading: false,
 
-      createPattern: (pattern) => {
-        const newPattern: PatternOfPlay = {
-          ...pattern,
-          id: crypto.randomUUID(),
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-        set((state) => ({ patterns: [...state.patterns, newPattern] }));
-        return newPattern;
-      },
+  fetchPatterns: async () => {
+    set({ loading: true });
+    const [patterns, votes] = await Promise.all([
+      dbFetchAll<PatternOfPlay>('patterns'),
+      dbFetchAll<PatternVote>('pattern_votes'),
+    ]);
+    set({ patterns, votes, loading: false });
+  },
 
-      updatePattern: (id, updates) => {
-        set((state) => ({
-          patterns: state.patterns.map((p) =>
-            p.id === id ? { ...p, ...updates, updated_at: new Date().toISOString() } : p
-          ),
-        }));
-      },
+  createPattern: async (pattern) => {
+    const local: PatternOfPlay = { ...pattern, id: crypto.randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    const saved = await dbInsert<PatternOfPlay>("patterns", local as unknown as Record<string, unknown>);
+    const result = saved || local;
+    set((s) => ({ patterns: [result, ...s.patterns] }));
+    return result;
+  },
 
-      deletePattern: (id) => {
-        set((state) => ({
-          patterns: state.patterns.filter((p) => p.id !== id),
-          votes: state.votes.filter((v) => v.pattern_id !== id),
-        }));
-      },
+  updatePattern: async (id, updates) => {
+    const updated = { ...updates, updated_at: new Date().toISOString() };
+    await dbUpdate('patterns', id, updated);
+    set((s) => ({ patterns: s.patterns.map((p) => p.id === id ? { ...p, ...updated } : p) }));
+  },
 
-      updateFrames: (patternId, frames) => {
-        set((state) => ({
-          patterns: state.patterns.map((p) =>
-            p.id === patternId ? { ...p, frames, updated_at: new Date().toISOString() } : p
-          ),
-        }));
-      },
+  deletePattern: async (id) => {
+    await dbDelete('patterns', id);
+    set((s) => ({ patterns: s.patterns.filter((p) => p.id !== id), votes: s.votes.filter((v) => v.pattern_id !== id) }));
+  },
 
-      submitForVoting: (id, deadlineDays = 5) => {
-        const deadline = new Date();
-        deadline.setDate(deadline.getDate() + deadlineDays);
-        set((state) => ({
-          patterns: state.patterns.map((p) =>
-            p.id === id
-              ? { ...p, status: 'voting' as const, vote_deadline: deadline.toISOString(), updated_at: new Date().toISOString() }
-              : p
-          ),
-        }));
-      },
+  updateFrames: async (patternId, frames) => {
+    await dbUpdate('patterns', patternId, { frames, updated_at: new Date().toISOString() });
+    set((s) => ({ patterns: s.patterns.map((p) => p.id === patternId ? { ...p, frames, updated_at: new Date().toISOString() } : p) }));
+  },
 
-      castVote: (patternId, userId, vote, comment) => {
-        const existing = get().votes.find(
-          (v) => v.pattern_id === patternId && v.user_id === userId
-        );
-        if (existing) {
-          // Update existing vote
-          set((state) => ({
-            votes: state.votes.map((v) =>
-              v.pattern_id === patternId && v.user_id === userId
-                ? { ...v, vote, comment, created_at: new Date().toISOString() }
-                : v
-            ),
-          }));
-        } else {
-          set((state) => ({
-            votes: [
-              ...state.votes,
-              {
-                id: crypto.randomUUID(),
-                pattern_id: patternId,
-                user_id: userId,
-                vote,
-                comment,
-                created_at: new Date().toISOString(),
-              },
-            ],
-          }));
-        }
-      },
+  submitForVoting: async (id, deadlineDays = 5) => {
+    const deadline = new Date(); deadline.setDate(deadline.getDate() + deadlineDays);
+    const updates = { status: 'voting' as const, vote_deadline: deadline.toISOString(), updated_at: new Date().toISOString() };
+    await dbUpdate('patterns', id, updates);
+    set((s) => ({ patterns: s.patterns.map((p) => p.id === id ? { ...p, ...updates } : p) }));
+  },
 
-      getVotesForPattern: (patternId) => {
-        return get().votes.filter((v) => v.pattern_id === patternId);
-      },
+  castVote: async (patternId, userId, vote, comment) => {
+    const voteData = { pattern_id: patternId, user_id: userId, vote, comment, created_at: new Date().toISOString() };
+    // Upsert: update if user already voted
+    const existing = get().votes.find((v) => v.pattern_id === patternId && v.user_id === userId);
+    if (existing) {
+      await dbUpdate('pattern_votes', existing.id, { vote, comment, created_at: new Date().toISOString() });
+      set((s) => ({ votes: s.votes.map((v) => v.id === existing.id ? { ...v, vote, comment } : v) }));
+    } else {
+      const saved = await dbInsert<PatternVote>('pattern_votes', { ...voteData, id: crypto.randomUUID() });
+      set((s) => ({ votes: [...s.votes, saved || { ...voteData, id: crypto.randomUUID() }] }));
+    }
+  },
 
-      getVoteResult: (patternId) => {
-        const pattern = get().patterns.find((p) => p.id === patternId);
-        const votes = get().votes.filter((v) => v.pattern_id === patternId);
-        const approved = votes.filter((v) => v.vote === 'approve').length;
-        const rejected = votes.filter((v) => v.vote === 'reject').length;
-        const total = votes.length;
-        const passed = total > 0 && approved > total / 2;
-        return { approved, rejected, total, deadline: pattern?.vote_deadline, passed };
-      },
-    }),
-    { name: 'olm-patterns' }
-  )
-);
+  getVotesForPattern: (patternId) => get().votes.filter((v) => v.pattern_id === patternId),
+
+  getVoteResult: (patternId) => {
+    const pattern = get().patterns.find((p) => p.id === patternId);
+    const votes = get().votes.filter((v) => v.pattern_id === patternId);
+    const approved = votes.filter((v) => v.vote === 'approve').length;
+    const rejected = votes.filter((v) => v.vote === 'reject').length;
+    return { approved, rejected, total: votes.length, deadline: pattern?.vote_deadline, passed: votes.length > 0 && approved > votes.length / 2 };
+  },
+}));

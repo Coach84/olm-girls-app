@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { dbFetchAll, dbInsert, dbDelete } from '../lib/db';
 
 export interface Challenge {
   id: string;
@@ -30,62 +30,69 @@ export interface TrainingLog {
 interface ChallengeState {
   challenges: Challenge[];
   logs: TrainingLog[];
-  createChallenge: (c: Omit<Challenge, 'id' | 'created_at'>) => void;
-  deleteChallenge: (id: string) => void;
-  logTraining: (log: Omit<TrainingLog, 'id' | 'created_at'>) => void;
-  deleteLog: (id: string) => void;
+  loading: boolean;
+  fetchChallenges: () => Promise<void>;
+  createChallenge: (c: Omit<Challenge, 'id' | 'created_at'>) => Promise<void>;
+  deleteChallenge: (id: string) => Promise<void>;
+  logTraining: (log: Omit<TrainingLog, 'id' | 'created_at'>) => Promise<void>;
+  deleteLog: (id: string) => Promise<void>;
   getLogsForPlayer: (playerId: string) => TrainingLog[];
-  getLogsForChallenge: (challengeId: string) => TrainingLog[];
   getLeaderboard: (month?: string) => { player_name: string; player_id: string; total_minutes: number; total_sessions: number }[];
   getActiveChallenge: () => Challenge | undefined;
 }
 
-export const useChallengeStore = create<ChallengeState>()(
-  persist(
-    (set, get) => ({
-      challenges: [],
-      logs: [],
+export const useChallengeStore = create<ChallengeState>()((set, get) => ({
+  challenges: [],
+  logs: [],
+  loading: false,
 
-      createChallenge: (c) => {
-        set((state) => ({
-          challenges: [...state.challenges, { ...c, id: crypto.randomUUID(), created_at: new Date().toISOString() }],
-        }));
-      },
+  fetchChallenges: async () => {
+    set({ loading: true });
+    const [challenges, logs] = await Promise.all([
+      dbFetchAll<Challenge>('challenges'),
+      dbFetchAll<TrainingLog>('training_logs'),
+    ]);
+    set({ challenges, logs, loading: false });
+  },
 
-      deleteChallenge: (id) => set((state) => ({ challenges: state.challenges.filter((c) => c.id !== id) })),
+  createChallenge: async (c) => {
+    const local = { ...c, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+    const saved = await dbInsert<Challenge>('challenges', local);
+    set((s) => ({ challenges: [...s.challenges, saved || local] }));
+  },
 
-      logTraining: (log) => {
-        set((state) => ({
-          logs: [{ ...log, id: crypto.randomUUID(), created_at: new Date().toISOString() }, ...state.logs],
-        }));
-      },
+  deleteChallenge: async (id) => {
+    await dbDelete('challenges', id);
+    set((s) => ({ challenges: s.challenges.filter((c) => c.id !== id) }));
+  },
 
-      deleteLog: (id) => set((state) => ({ logs: state.logs.filter((l) => l.id !== id) })),
+  logTraining: async (log) => {
+    const local = { ...log, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+    const saved = await dbInsert<TrainingLog>('training_logs', local);
+    set((s) => ({ logs: [saved || local, ...s.logs] }));
+  },
 
-      getLogsForPlayer: (playerId) => get().logs.filter((l) => l.player_id === playerId),
+  deleteLog: async (id) => {
+    await dbDelete('training_logs', id);
+    set((s) => ({ logs: s.logs.filter((l) => l.id !== id) }));
+  },
 
-      getLogsForChallenge: (challengeId) => get().logs.filter((l) => l.challenge_id === challengeId),
+  getLogsForPlayer: (playerId) => get().logs.filter((l) => l.player_id === playerId),
 
-      getLeaderboard: (month) => {
-        const logs = month
-          ? get().logs.filter((l) => l.date.startsWith(month))
-          : get().logs;
+  getLeaderboard: (month) => {
+    const logs = month ? get().logs.filter((l) => l.date.startsWith(month)) : get().logs;
+    const map = new Map<string, { player_name: string; player_id: string; total_minutes: number; total_sessions: number }>();
+    for (const log of logs) {
+      const e = map.get(log.player_id) || { player_name: log.player_name, player_id: log.player_id, total_minutes: 0, total_sessions: 0 };
+      e.total_minutes += log.duration_minutes;
+      e.total_sessions += 1;
+      map.set(log.player_id, e);
+    }
+    return Array.from(map.values()).sort((a, b) => b.total_minutes - a.total_minutes);
+  },
 
-        const map = new Map<string, { player_name: string; player_id: string; total_minutes: number; total_sessions: number }>();
-        for (const log of logs) {
-          const existing = map.get(log.player_id) || { player_name: log.player_name, player_id: log.player_id, total_minutes: 0, total_sessions: 0 };
-          existing.total_minutes += log.duration_minutes;
-          existing.total_sessions += 1;
-          map.set(log.player_id, existing);
-        }
-        return Array.from(map.values()).sort((a, b) => b.total_minutes - a.total_minutes);
-      },
-
-      getActiveChallenge: () => {
-        const now = new Date().toISOString();
-        return get().challenges.find((c) => c.start_date <= now && c.end_date >= now);
-      },
-    }),
-    { name: 'olm-challenges' }
-  )
-);
+  getActiveChallenge: () => {
+    const now = new Date().toISOString();
+    return get().challenges.find((c) => c.start_date <= now && c.end_date >= now);
+  },
+}));

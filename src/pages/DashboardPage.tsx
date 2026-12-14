@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useApprovalStore } from '../stores/approvalStore';
@@ -17,7 +18,9 @@ import {
 
 export function DashboardPage() {
   const { user } = useAuthStore();
-  const { getPendingApprovals, getUrgentApprovals } = useApprovalStore();
+  const { fetchApprovals, getPendingApprovals, getUrgentApprovals } = useApprovalStore();
+
+  useEffect(() => { fetchApprovals(); }, [fetchApprovals]);
   const isCoach = user?.role === 'coach';
 
   const pending = getPendingApprovals();

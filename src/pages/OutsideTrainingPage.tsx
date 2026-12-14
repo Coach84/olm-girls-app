@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useChallengeStore } from '../stores/challengeStore';
 import { useAuthStore } from '../stores/authStore';
 import { Trophy, Plus, Flame, Calendar, X, Check, Trash2 } from 'lucide-react';
 
 export function OutsideTrainingPage() {
-  const { challenges, logs, createChallenge, deleteChallenge, logTraining, deleteLog, getLeaderboard, getActiveChallenge } = useChallengeStore();
+  const { challenges, logs, fetchChallenges, createChallenge, deleteChallenge, logTraining, deleteLog, getLeaderboard, getActiveChallenge } = useChallengeStore();
+
+  useEffect(() => { fetchChallenges(); }, [fetchChallenges]);
   const { user } = useAuthStore();
   const isCoach = user?.role === 'coach';
 

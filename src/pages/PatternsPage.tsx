@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { usePatternStore } from '../stores/patternStore';
 import { useAuthStore } from '../stores/authStore';
@@ -24,7 +24,9 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
 };
 
 export function PatternsPage() {
-  const { patterns, getVoteResult, deletePattern, submitForVoting } = usePatternStore();
+  const { patterns, fetchPatterns, getVoteResult, deletePattern, submitForVoting } = usePatternStore();
+
+  useEffect(() => { fetchPatterns(); }, [fetchPatterns]);
   const { user } = useAuthStore();
   const navigate = useNavigate();
   const isCoach = user?.role === 'coach';

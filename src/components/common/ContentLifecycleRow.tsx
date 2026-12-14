@@ -40,9 +40,9 @@ export function ContentLifecycleRow({
   const myVote = approval?.approved_by?.includes(user.id) ? 'approve'
     : approval?.rejected_by?.includes(user.id) ? 'reject' : null;
 
-  const ensureApproval = () => {
+  const ensureApproval = async () => {
     if (!approval) {
-      approval = createApproval({
+      approval = await createApproval({
         content_type: contentType,
         content_id: contentId,
         content_title: contentTitle,
@@ -55,9 +55,9 @@ export function ContentLifecycleRow({
     return approval!;
   };
 
-  const handlePropose = (e: React.MouseEvent) => {
+  const handlePropose = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    ensureApproval();
+    await ensureApproval();
     let deadline: string | undefined;
     if ((contentType === 'drill' || contentType === 'session') && sessionDate) {
       const d = new Date(sessionDate);
@@ -82,9 +82,9 @@ export function ContentLifecycleRow({
     }
   };
 
-  const handleApprove = (e: React.MouseEvent) => {
+  const handleApprove = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    ensureApproval();
+    await ensureApproval();
     if (voteMode === 'simple') {
       updateStatus(contentType, contentId, 'approved', user.name);
     } else {
@@ -92,9 +92,9 @@ export function ContentLifecycleRow({
     }
   };
 
-  const handleReject = (e: React.MouseEvent) => {
+  const handleReject = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    ensureApproval();
+    await ensureApproval();
     if (voteMode === 'simple') {
       updateStatus(contentType, contentId, 'draft', user.name, 'Needs changes');
     } else {
@@ -102,14 +102,14 @@ export function ContentLifecycleRow({
     }
   };
 
-  const handleMarkApproved = (e: React.MouseEvent) => {
+  const handleMarkApproved = async (e: React.MouseEvent) => {
     e.stopPropagation();
     updateStatus(contentType, contentId, 'approved', user.name);
   };
 
-  const handleProposeEdit = (e: React.MouseEvent) => {
+  const handleProposeEdit = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    ensureApproval();
+    await ensureApproval();
     updateStatus(contentType, contentId, 'edit_proposed', user.name, 'Edit proposed');
   };
 

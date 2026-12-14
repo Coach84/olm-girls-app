@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useTeamStore, type ScenarioCategory, SUGGESTED_SCENARIOS } from '../stores/teamStore';
 import { useAuthStore } from '../stores/authStore';
 import { ContentLifecycleRow } from '../components/common/ContentLifecycleRow';
@@ -13,7 +13,8 @@ import {
 import { Plus, X, Check, Users, Shield, Target, Maximize2, Minimize2, Edit, Trash2, BarChart3 } from 'lucide-react';
 
 export function TeamPage() {
-  const { players, addPlayer, updatePlayer, removePlayer, scenarios, addScenario, deleteScenario, updateScenarioPlayerPosition } = useTeamStore();
+  const { players, addPlayer, updatePlayer, removePlayer, scenarios, addScenario, deleteScenario, updateScenarioPlayerPosition, fetchTeam } = useTeamStore();
+  useEffect(() => { fetchTeam(); }, [fetchTeam]);
   const { user } = useAuthStore();
   const isCoach = user?.role === 'coach';
   const isPlayer = user?.role === 'player';
@@ -44,7 +45,7 @@ export function TeamPage() {
   // Find the current player's profile (for player-specific view)
   const myPlayerProfile = isPlayer ? players.find((p) => p.user_id === user?.id || p.name === user?.name) : null;
 
-  const getPositionCoords = (pos: Position) => selectedScenario?.playerPositions[pos] || defaultCoords[pos];
+  const getPositionCoords = (pos: Position) => selectedScenario?.player_positions[pos] || defaultCoords[pos];
 
   const getPlayersForPosition = (pos: Position) =>
     players.filter((p) => p.position1 === pos || p.position2 === pos || p.position3 === pos);
@@ -68,9 +69,9 @@ export function TeamPage() {
     (s) => s.category === categoryTab && !scenarios.find((sc) => sc.name === s.name && sc.category === s.category)
   );
 
-  const handleAddScenario = (name: string, desc: string) => {
+  const handleAddScenario = async (name: string, desc: string) => {
     if (!user || categoryTab === 'roster' || categoryTab === 'depth') return;
-    const s = addScenario({ name, category: categoryTab as ScenarioCategory, description: desc, created_by: user.id, created_by_name: user.name });
+    const s = await addScenario({ name, category: categoryTab as ScenarioCategory, description: desc, created_by: user.id, created_by_name: user.name });
     setSelectedScenarioId(s.id);
     setShowAddScenario(false); setNewScenarioName(''); setNewScenarioDesc('');
   };
@@ -323,7 +324,7 @@ export function TeamPage() {
                 </div>
                 {isSel && (
                   <div className="border-t border-gray-100 p-3">
-                    {(!selectedScenario?.playerPositions || Object.keys(selectedScenario.playerPositions).length === 0) && isCoach && (
+                    {(!selectedScenario?.player_positions || Object.keys(selectedScenario.player_positions).length === 0) && isCoach && (
                       <p className="text-xs text-amber-600 bg-amber-50 px-3 py-2 rounded-lg mb-2">💡 Go fullscreen to drag positions for this scenario</p>
                     )}
                     <svg ref={pitchRef} viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" className="w-full" style={{ background: '#2d8a4e', borderRadius: '8px', touchAction: 'none' }} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerLeave={handlePointerUp}>
