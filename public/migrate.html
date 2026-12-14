@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>OLM Data Migration</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; }
+    button { background: #3b82f6; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; cursor: pointer; margin: 8px 4px; }
+    button:hover { background: #2563eb; }
+    button.danger { background: #ef4444; }
+    pre { background: #f3f4f6; padding: 12px; border-radius: 8px; overflow: auto; max-height: 400px; font-size: 12px; }
+    .success { color: #10b981; } .error { color: #ef4444; } .info { color: #6b7280; }
+    h1 { color: #1e3a5f; }
+  </style>
+</head>
+<body>
+  <h1>⚽ OLM Data Migration Tool</h1>
+  <p>This tool exports your localStorage data so it can be imported into Supabase.</p>
+  
+  <h3>Step 1: Export from localStorage</h3>
+  <p class="info">Open this page on the device/browser where you created your patterns and team setup. Click Export to get the JSON data.</p>
+  <button onclick="exportData()">📤 Export localStorage Data</button>
+  
+  <h3>Step 2: Copy the JSON below and paste into the import box</h3>
+  <pre id="exportOutput">Click Export above...</pre>
+  <button onclick="copyExport()">📋 Copy to Clipboard</button>
+
+  <hr style="margin: 30px 0">
+
+  <h3>Step 3: Import into Supabase</h3>
+  <p class="info">Paste the Supabase URL, key, and the exported JSON, then click Import.</p>
+  <input id="sbUrl" placeholder="Supabase URL (https://xxx.supabase.co)" style="width:100%;padding:8px;margin:4px 0;border:1px solid #ddd;border-radius:4px;">
+  <input id="sbKey" placeholder="Supabase anon key (eyJ...)" style="width:100%;padding:8px;margin:4px 0;border:1px solid #ddd;border-radius:4px;">
+  <textarea id="importData" placeholder="Paste exported JSON here..." style="width:100%;height:150px;padding:8px;margin:4px 0;border:1px solid #ddd;border-radius:4px;font-size:12px;"></textarea>
+  <button onclick="importData()">📥 Import to Supabase</button>
+  
+  <pre id="importLog"></pre>
+
+  <script>
+    function exportData() {
+      const data = {};
+      const keys = ['olm-patterns', 'olm-team-v2', 'olm-team', 'olm-challenges', 'olm-approvals', 'olm-sessions', 'olm-feedback'];
+      keys.forEach(key => {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          try { data[key] = JSON.parse(raw); } catch(e) { data[key] = raw; }
+        }
+      });
+      const output = JSON.stringify(data, null, 2);
+      document.getElementById('exportOutput').textContent = output;
+    }
+
+    function copyExport() {
+      const text = document.getElementById('exportOutput').textContent;
+      navigator.clipboard.writeText(text);
+      alert('Copied!');
+    }
+
+    async function importData() {
+      const log = document.getElementById('importLog');
+      log.textContent = 'Starting import...\n';
+      
+      const url = document.getElementById('sbUrl').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('sbKey').value.trim();
+      const jsonText = document.getElementById('importData').value.trim();
+      
+      if (!url || !key || !jsonText) { log.textContent += 'ERROR: Fill in all fields\n'; return; }
+      
+      let data;
+      try { data = JSON.parse(jsonText); } catch(e) { log.textContent += 'ERROR: Invalid JSON\n'; return; }
+
+      const headers = { 'apikey': key, 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' };
+
+      // Import patterns
+      const patterns = data['olm-patterns']?.state?.patterns || [];
+      if (patterns.length > 0) {
+        log.textContent += `\nImporting ${patterns.length} patterns...\n`;
+        for (const p of patterns) {
+          const row = { id: p.id, title: p.title, description: p.description || '', pattern_type: p.pattern_type, instructions: p.instructions || '', frames: p.frames || [], status: p.status || 'draft', vote_deadline: p.vote_deadline, created_by: p.created_by, created_by_name: p.created_by_name, created_at: p.created_at, updated_at: p.updated_at };
+          const res = await fetch(`${url}/rest/v1/patterns`, { method: 'POST', headers, body: JSON.stringify(row) });
+          log.textContent += `  Pattern "${p.title}": ${res.ok ? '✅' : '❌ ' + res.status}\n`;
+        }
+      }
+
+      // Import votes
+      const votes = data['olm-patterns']?.state?.votes || [];
+      if (votes.length > 0) {
+        log.textContent += `\nImporting ${votes.length} votes...\n`;
+        for (const v of votes) {
+          const res = await fetch(`${url}/rest/v1/pattern_votes`, { method: 'POST', headers, body: JSON.stringify(v) });
+          log.textContent += `  Vote: ${res.ok ? '✅' : '❌ ' + res.status}\n`;
+        }
+      }
+
+      // Import team players
+      const teamData = data['olm-team-v2']?.state || data['olm-team']?.state || {};
+      const players = teamData.players || [];
+      if (players.length > 0) {
+        log.textContent += `\nImporting ${players.length} players...\n`;
+        for (const p of players) {
+          const row = { id: p.id, name: p.name, position1: p.position1 || '', position2: p.position2 || '', position3: p.position3 || '', is_registered: p.is_registered || false, user_id: p.user_id, notes: p.notes || '' };
+          const res = await fetch(`${url}/rest/v1/team_players`, { method: 'POST', headers, body: JSON.stringify(row) });
+          log.textContent += `  Player "${p.name}": ${res.ok ? '✅' : '❌ ' + res.status}\n`;
+        }
+      }
+
+      // Import formation scenarios
+      const scenarios = teamData.scenarios || [];
+      if (scenarios.length > 0) {
+        log.textContent += `\nImporting ${scenarios.length} scenarios...\n`;
+        for (const s of scenarios) {
+          const row = { id: s.id, name: s.name, category: s.category, description: s.description || '', player_positions: s.player_positions || s.playerPositions || {}, created_by: s.created_by, created_by_name: s.created_by_name, created_at: s.created_at };
+          const res = await fetch(`${url}/rest/v1/formation_scenarios`, { method: 'POST', headers, body: JSON.stringify(row) });
+          log.textContent += `  Scenario "${s.name}": ${res.ok ? '✅' : '❌ ' + res.status}\n`;
+        }
+      }
+
+      // Import approvals
+      const approvals = data['olm-approvals']?.state?.approvals || [];
+      if (approvals.length > 0) {
+        log.textContent += `\nImporting ${approvals.length} approvals...\n`;
+        for (const a of approvals) {
+          const res = await fetch(`${url}/rest/v1/approvals`, { method: 'POST', headers, body: JSON.stringify(a) });
+          log.textContent += `  Approval "${a.content_title}": ${res.ok ? '✅' : '❌ ' + res.status}\n`;
+        }
+      }
+
+      log.textContent += '\n✅ Import complete!\n';
+    }
+  </script>
+</body>
+</html>
