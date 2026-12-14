@@ -11,6 +11,7 @@ import { CreateDrillPage } from './pages/CreateDrillPage';
 import { EditDrillPage } from './pages/EditDrillPage';
 import { SessionsPage } from './pages/SessionsPage';
 import { CreateSessionPage } from './pages/CreateSessionPage';
+import { EditSessionPage } from './pages/EditSessionPage';
 import { GenerateDrillPage } from './pages/GenerateDrillPage';
 import { TeamPage } from './pages/TeamPage';
 import { PatternsPage } from './pages/PatternsPage';
@@ -57,6 +58,7 @@ export default function App() {
                 <Route path="/drills/:id/edit" element={<EditDrillPage />} />
                 <Route path="/sessions" element={<SessionsPage />} />
                 <Route path="/sessions/new" element={<CreateSessionPage />} />
+                <Route path="/sessions/:id/edit" element={<EditSessionPage />} />
                 <Route path="/team" element={<TeamPage />} />
                 <Route path="/patterns" element={<PatternsPage />} />
                 <Route path="/patterns/new" element={<CreatePatternPage />} />

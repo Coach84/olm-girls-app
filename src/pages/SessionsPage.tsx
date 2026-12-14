@@ -15,7 +15,7 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
-
+  Edit,
   UserPlus,
 } from 'lucide-react';
 
@@ -160,9 +160,14 @@ export function SessionsPage() {
                         </button>
                       )}
                       {isCoach && (
-                        <button onClick={(e) => { e.stopPropagation(); handleDelete(session.id); }} className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg">
-                          <Trash2 size={15} />
-                        </button>
+                        <>
+                          <Link to={`/sessions/${session.id}/edit`} onClick={(e) => e.stopPropagation()} className="p-1.5 text-gray-400 hover:text-olm-blue rounded-lg" title="Edit session">
+                            <Edit size={15} />
+                          </Link>
+                          <button onClick={(e) => { e.stopPropagation(); handleDelete(session.id); }} className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg">
+                            <Trash2 size={15} />
+                          </button>
+                        </>
                       )}
                       {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
                     </div>
