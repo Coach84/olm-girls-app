@@ -4,13 +4,13 @@ import { useDrillStore } from '../stores/drillStore';
 import { useAuthStore } from '../stores/authStore';
 import { DRILL_CATEGORY_LABELS, type Drill } from '../types';
 import { PitchView } from '../components/pitch/PitchView';
-import { ArrowLeft, Clock, Users, Edit, Trash2, Sparkles, Copy } from 'lucide-react';
+import { ArrowLeft, Clock, Users, Edit, Trash2, Sparkles, Copy, CopyPlus } from 'lucide-react';
 import { ApprovalPanel } from '../components/common/LifecycleWidgets';
 import { FeedbackWidget } from '../components/common/FeedbackWidget';
 
 export function DrillDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { drills, fetchDrills, deleteDrill } = useDrillStore();
+  const { drills, fetchDrills, deleteDrill, duplicateDrill } = useDrillStore();
   const { user } = useAuthStore();
   const navigate = useNavigate();
   const [drill, setDrill] = useState<Drill | null>(null);
@@ -30,6 +30,16 @@ export function DrillDetailPage() {
     if (!id || !confirm('Are you sure you want to delete this drill?')) return;
     await deleteDrill(id);
     navigate('/drills');
+  };
+
+  const handleDuplicate = async () => {
+    if (!drill || !user) return;
+    try {
+      const copy = await duplicateDrill(drill.id, user.id, user.name);
+      navigate(`/drills/${copy.id}/edit`);
+    } catch (err) {
+      console.error('Failed to duplicate:', err);
+    }
   };
 
   const handleCopyTLDR = () => {
@@ -92,6 +102,13 @@ export function DrillDetailPage() {
               >
                 <Edit size={18} className="text-olm-blue" />
               </Link>
+              <button
+                onClick={handleDuplicate}
+                className="p-2 hover:bg-green-50 rounded-lg transition-colors"
+                title="Duplicate drill"
+              >
+                <CopyPlus size={18} className="text-green-600" />
+              </button>
               <button
                 onClick={handleCopyTLDR}
                 className="p-2 hover:bg-gray-100 rounded-lg transition-colors"

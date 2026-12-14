@@ -12,6 +12,7 @@ interface DrillState {
   deleteDrill: (id: string) => Promise<void>;
   getDrillsByCategory: (category: DrillCategory) => Drill[];
   searchDrills: (query: string) => Drill[];
+  duplicateDrill: (drillId: string, userId: string, userName: string) => Promise<Drill>;
 }
 
 export const useDrillStore = create<DrillState>()((set, get) => ({
@@ -107,5 +108,48 @@ export const useDrillStore = create<DrillState>()((set, get) => ({
         d.description.toLowerCase().includes(lower) ||
         d.tags.some((t) => t.toLowerCase().includes(lower))
     );
+  },
+
+  duplicateDrill: async (drillId, userId, userName) => {
+    const original = get().drills.find((d) => d.id === drillId);
+    if (!original) throw new Error('Drill not found');
+
+    const copy = {
+      ...original,
+      title: `${original.title} (copy)`,
+      created_by: userId,
+      created_by_name: userName,
+      ai_generated: false,
+    };
+
+    // Remove id and timestamps so they get regenerated
+    const { id: _, created_at: _c, updated_at: _u, ...drillData } = copy;
+
+    if (isDemoMode) {
+      const localDrill = {
+        ...drillData,
+        id: crypto.randomUUID(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      } as Drill;
+      set((state) => ({ drills: [localDrill, ...state.drills] }));
+      return localDrill;
+    }
+
+    try {
+      const { data, error } = await supabase.from('drills').insert(drillData).select().single();
+      if (error) throw error;
+      set((state) => ({ drills: [data, ...state.drills] }));
+      return data as Drill;
+    } catch {
+      const localDrill = {
+        ...drillData,
+        id: crypto.randomUUID(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      } as Drill;
+      set((state) => ({ drills: [localDrill, ...state.drills] }));
+      return localDrill;
+    }
   },
 }));
