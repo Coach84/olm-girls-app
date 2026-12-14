@@ -4,6 +4,7 @@ import { useFeedbackStore } from '../stores/feedbackStore';
 import { supabase, isDemoMode } from '../lib/supabase';
 import type { Profile } from '../types';
 import { Shield, Users, MessageSquare, Bug, Download, Trash2, Check, X, UserCheck, UserX } from 'lucide-react';
+import { DataMigration } from '../components/common/DataMigration';
 
 export function AdminPage() {
   const { user } = useAuthStore();
@@ -285,6 +286,7 @@ export function AdminPage() {
       {/* Data */}
       {tab === 'data' && (
         <div className="space-y-4">
+          <DataMigration />
           <div className="bg-white rounded-xl border border-gray-200 p-4">
             <h3 className="font-semibold text-sm mb-2">📥 Export Data (GDPR)</h3>
             <p className="text-xs text-gray-500 mb-3">For full database export, use the Supabase dashboard. This exports local app data.</p>
